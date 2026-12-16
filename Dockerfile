@@ -1,25 +1,22 @@
-# Build stage
-FROM node:20-alpine AS builder
+FROM oven/bun:1.4.5-alpine AS builder
 WORKDIR /app
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 COPY . .
-RUN yarn install --frozen-lockfile
-ENV AIRTABLE_API_KEY=testing
-ENV HACKATIME_API_TOKEN=testing
-ENV GRAPHITE_HOST=localhost
-# Clear any previous build artifacts
-RUN rm -rf .next
-RUN yarn build
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN bun run build
 
-# Production stage
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 
-ENV NODE_ENV production
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
 
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+RUN addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 
@@ -27,6 +24,4 @@ USER nextjs
 
 EXPOSE 3000
 
-ENV PORT 3000
-
-CMD ["node", "server.js"] 
+CMD ["node", "server.js"]

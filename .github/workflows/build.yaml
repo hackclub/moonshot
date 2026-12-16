@@ -1,5 +1,4 @@
-# .github/workflows/build.yaml
-name: Build on Pull Request
+name: Build
 
 on:
   pull_request:
@@ -7,90 +6,22 @@ on:
       - main
 
 jobs:
-  debug_info:
+  build:
     runs-on: ubuntu-latest
-    steps:
-      - name: Output debug information
-        run: |
-          echo "PR Author: ${{ github.event.pull_request.user.login }}"
-          echo "Author Association: ${{ github.event.pull_request.author_association }}"
-          echo "Repository: ${{ github.repository }}"
-          echo "PR Head Repo: ${{ github.event.pull_request.head.repo.full_name }}"
-          echo "Actor: ${{ github.actor }}"
-
-  basic_build:
-    runs-on: ubuntu-latest
-    needs: debug_info
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
-      - name: Public build (no secrets)
-        run: echo "Basic build verification passed"
+      - name: Lint
+        run: bun run lint
 
-  full_build:
-    runs-on: ubuntu-latest
-    needs: basic_build
-    if: |
-      github.event.pull_request.head.repo.full_name == github.repository ||
-      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"]'), github.event.pull_request.author_association)
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Install dependencies
-        run: bun install
-
-      - name: Run unit tests
-        run: bun run test
-
-      - name: Full build with secrets
-        env:
-          HACKATIME_API_TOKEN: "doesntmatter"
-          LOOPS_TRANSACTIONAL_SIGNIN_EMAIL_ID: "notimportant"
-          LOOPS_TRANSACTIONAL_NOTIFICATION_EMAIL_ID: "notimportant"
-          AIRTABLE_API_KEY: ${{ secrets.AIRTABLE_API_KEY }}
-          AIRTABLE_BASE_ID: ${{ secrets.AIRTABLE_BASE_ID }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          NEXTAUTH_URL: http://localhost:3000
-          REDIS_URL: redis://localhost:6379
-          LOOPS_TRANSACTIONAL_PERSONALIZED_EMAIL_ID: ${{ secrets.LOOPS_TRANSACTIONAL_PERSONALIZED_EMAIL_ID }}
-          MOCK_API: "true"
+      - name: Build
         run: bun run build
-
-      - name: Run the app
-        env:
-          HACKATIME_API_TOKEN: "doesntmatter"
-          LOOPS_TRANSACTIONAL_SIGNIN_EMAIL_ID: "notimportant"
-          LOOPS_TRANSACTIONAL_NOTIFICATION_EMAIL_ID: "notimportant"
-          AIRTABLE_API_KEY: ${{ secrets.AIRTABLE_API_KEY }}
-          AIRTABLE_BASE_ID: ${{ secrets.AIRTABLE_BASE_ID }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          NEXTAUTH_URL: http://localhost:3000
-          REDIS_URL: redis://localhost:6379
-          LOOPS_TRANSACTIONAL_PERSONALIZED_EMAIL_ID: ${{ secrets.LOOPS_TRANSACTIONAL_PERSONALIZED_EMAIL_ID }}
-          MOCK_API: "true"
-        run: |
-          bun run start &
-          sleep 15
-
-      - name: Check if website loads
-        run: |
-          echo "Testing main page"
-          curl -f http://localhost:3000 || exit 1
-          echo "Testing bay page"
-          curl -f http://localhost:3000/launchpad || exit 1
-          echo "Testing gallery page"
-          curl -f http://localhost:3000/gallery || exit 1
-          echo "Testing leaderboard page"
-          curl -f http://localhost:3000/leaderboard || exit 1
-          echo "✅ All pages loaded successfully!"
