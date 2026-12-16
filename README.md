@@ -1,6 +1,6 @@
 # Moonshot
 
-yo this thing is over
+The Moonshot landing page and FAQ. Sign-in is disabled.
 
 ## Development
 
